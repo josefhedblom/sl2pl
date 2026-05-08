@@ -33,7 +33,7 @@ public class SpotifyAuthClient {
         return "https://accounts.spotify.com/authorize" +
                 "?response_type=code" +
                 "&client_id=" + clientId +
-                "&scope=playlist-modify-public" +
+                "&scope=playlist-modify-public%20playlist-modify-private" +
                 "&redirect_uri=" + redirectUri;
     }
 

@@ -42,14 +42,14 @@ public class SpotifyApiClient {
                 .uri(BASE_URL + "/me/playlists")
                 .header("Authorization", "Bearer " + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("name", name, "public", true))
+                .body(Map.of("name", name, "public", false))
                 .retrieve()
                 .body(SpotifyCreatePlaylistResponse.class);
     }
 
     public void addTracksToPlaylist(String playlistId, List<String> trackUris, String accessToken) {
         restClient.post()
-                .uri(BASE_URL + "/playlists/" + playlistId + "/tracks")
+                .uri(BASE_URL + "/playlists/" + playlistId + "/items")
                 .header("Authorization", "Bearer " + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("uris", trackUris))

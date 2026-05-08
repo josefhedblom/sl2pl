@@ -39,4 +39,16 @@ public class SpotifyAuthController {
         tokenStore.store(tokens.accessToken(), tokens.refreshToken(), tokens.expiresIn());
         return ResponseEntity.ok("Spotify authorized! You can now create playlists via POST /playlist");
     }
+
+    @GetMapping("/status")
+    public ResponseEntity<String> status() {
+        if (!tokenStore.isAuthorized()) {
+            return ResponseEntity.ok("NOT authorized - visit /spotify/login first");
+        }
+        if (tokenStore.isExpired()) {
+            return ResponseEntity.ok("Token EXPIRED - visit /spotify/login to re-authorize");
+        }
+        return ResponseEntity.ok("Authorized and token is valid");
+    }
+
 }
