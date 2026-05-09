@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -68,6 +69,55 @@ public class SpotifyService {
 
         if (!trackUris.isEmpty()) {
             apiClient.addTracksToPlaylist(created.id(), trackUris, accessToken);
+        }
+
+        return new PlaylistResult(playlistName, created.spotifyUrl(), trackUris.size(), skippedSongs);
+    }
+
+    public PlaylistResult createTourPlaylist(Map<String, String> params) {
+        ensureFreshToken();
+
+        List<SetlistResponse> setlists = setlistFmService.getAllSetlists(
+                params.get("artistName"),
+                params.get("year")
+        );
+
+        if (setlists.isEmpty()) {
+            throw new IllegalStateException("No setlists found for the given search parameters");
+        }
+
+        String artistName = setlists.getFirst().artistName();
+        String year = params.get("year");
+        String playlistName = artistName + (year != null ? " - " + year + " Tour" : " - Full Tour");
+        String accessToken = tokenStore.getAccessToken();
+
+        LinkedHashSet<String> uniqueSongs = new LinkedHashSet<>();
+        for (SetlistResponse setlist : setlists) {
+            uniqueSongs.addAll(setlist.songs().stream()
+                    .filter(s -> s != null && !s.isBlank())
+                    .toList());
+        }
+
+        List<String> trackUris = new ArrayList<>();
+        List<String> skippedSongs = new ArrayList<>();
+
+        for (String song : uniqueSongs) {
+            SpotifySearchResponse result = apiClient.searchTrack(song, artistName, accessToken);
+            if (result == null || result.tracks() == null || result.tracks().items().isEmpty()) {
+                log.warn("Song not found on Spotify, skipping: '{}' by {}", song, artistName);
+                skippedSongs.add(song);
+            } else {
+                trackUris.add(result.tracks().items().getFirst().uri());
+            }
+        }
+
+        SpotifyCreatePlaylistResponse created = apiClient.createPlaylist(playlistName, accessToken);
+
+        if (!trackUris.isEmpty()) {
+            for (int i = 0; i < trackUris.size(); i += 100) {
+                List<String> batch = trackUris.subList(i, Math.min(i + 100, trackUris.size()));
+                apiClient.addTracksToPlaylist(created.id(), batch, accessToken);
+            }
         }
 
         return new PlaylistResult(playlistName, created.spotifyUrl(), trackUris.size(), skippedSongs);
