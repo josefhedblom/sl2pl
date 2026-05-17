@@ -1,6 +1,7 @@
 package com.sl2pl.agent;
 
 import com.sl2pl.model.PlaylistResult;
+import com.sl2pl.model.SetlistResponse;
 import com.sl2pl.service.SetlistFmService;
 import com.sl2pl.service.SpotifyService;
 import org.springframework.ai.tool.annotation.Tool;
@@ -8,6 +9,7 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -66,5 +68,39 @@ public class AgentTools {
         if (year != null) params.put("year", year);
         if (tourName != null) params.put("tourName", tourName);
         return spotifyService.createTourPlaylist(params);
+    }
+
+    @Tool(description = "Get concert history for an artist - list of shows with date, city and venue. "
+            + "Use this when the user asks where or when an artist has played.")
+    public String getConcertHistory(
+            @ToolParam(description = "Artist name, e.g. 'Viagra Boys'") String artistName,
+            @ToolParam(description = "Year filter, e.g. '2026'", required = false) String year,
+            @ToolParam(description = "City filter, e.g. 'Stockholm'", required = false) String cityName
+    ) {
+        List<SetlistResponse> setlists = setlistFmService.searchSetlists(
+                artistName, null, cityName, null, year, null, null, null, 1
+        );
+
+        if (setlists.isEmpty()) {
+            return "No concerts found for " + artistName
+                    + (cityName != null ? " in " + cityName : "")
+                    + (year != null ? " in " + year : "") + ".";
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append(artistName).append(" – ").append(setlists.size()).append(" show(s) found");
+        if (year != null) sb.append(" in ").append(year);
+        if (cityName != null) sb.append(" in ").append(cityName);
+        sb.append(":\n\n");
+
+        for (SetlistResponse s : setlists) {
+            sb.append("• ").append(s.eventDate());
+            if (s.cityName() != null)  sb.append(" – ").append(s.cityName());
+            if (s.country()  != null)  sb.append(", ").append(s.country());
+            if (s.venueName() != null) sb.append(" (").append(s.venueName()).append(")");
+            sb.append("\n");
+        }
+
+        return sb.toString();
     }
 }
